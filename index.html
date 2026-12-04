@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>明日號｜臺鐵・高鐵列車資訊 Discord 機器人</title>
+<link rel="icon" href="data:image/svg+xml,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;text y=%22.9em%22 font-size=%2290%22&gt;🚆&lt;/text&gt;&lt;/svg&gt;">
+<link rel="stylesheet" href="site.css">
+<script src="site.js"></script>
+</head>
+<body>
+<main>
+  <section class="card">
+    <h1>明日號 Discord 機器人</h1>
+    <p>在 Discord 查詢臺鐵與高鐵的列車資訊，並可推播特殊車次通知。</p>
+    <ul class="cmds">
+      <li><b>/列車動態</b>：查詢指定車次的停靠站時刻與目前位置</li>
+      <li><b>/車站時刻表</b>：查詢車站的列車時刻</li>
+      <li><b>/特殊車次查詢</b>：列出指定日期的特殊車次（整日清單）</li>
+      <li><b>/特殊車次推播</b>、<b>/特殊車次推播狀態</b>：設定與查看每日推播</li>
+    </ul>
+    <a id="invite" class="btn" target="_blank" rel="noopener">邀請機器人加入伺服器</a>
+  </section>
+
+  <section class="card">
+    <label for="st">選擇車站</label>
+    <select id="st"></select>
+    <p class="note">臺鐵與高鐵共構的車站會同時切換兩邊；只有單一系統的車站，只會切換該系統。</p>
+  </section>
+
+  <section class="card"><h2>臺鐵 <small id="tn"></small></h2><div id="tb">載入中…</div></section>
+  <section class="card"><h2>高鐵 <small id="hn"></small></h2><div id="hb">載入中…</div></section>
+
+  <section class="card">
+    <h2>今日特殊車次</h2>
+    <div id="sp">載入中…</div>
+    <p><a href="special.html">查看近期特殊車次 →</a></p>
+  </section>
+</main>
+<script>
+(async () => {
+  const S = SITE, $ = id => document.getElementById(id);
+  const inv = $("invite");
+  if (S.INVITE_URL) inv.href = S.INVITE_URL; else { inv.classList.add("off"); inv.textContent = "邀請連結設定中"; }
+
+  let st;
+  try { st = await S.load("stations.json"); } catch { $("tb").textContent = "車站清單載入失敗，請稍後再試。"; return; }
+  const tName = Object.fromEntries(st.tra), hName = Object.fromEntries(st.thsr);
+  const toH = new Map(st.pairs), pairedT = new Set(st.pairs.map(p => p[0])), pairedH = new Set(st.pairs.map(p => p[1]));
+
+  // 車站選單：共構站 / 僅臺鐵 / 僅高鐵
+  const opt = (v, t) => `<option value="${v}">${S.esc(t)}</option>`;
+  $("st").innerHTML =
+    `<optgroup label="臺鐵／高鐵共構站">${st.pairs.map(([t, h]) => opt("P:" + t, tName[t] === hName[h] ? tName[t] : `${tName[t]}／${hName[h]}`)).join("")}</optgroup>` +
+    `<optgroup label="僅臺鐵">${st.tra.filter(([i]) => !pairedT.has(i)).map(([i, n]) => opt("T:" + i, n)).join("")}</optgroup>` +
+    `<optgroup label="僅高鐵">${st.thsr.filter(([i]) => !pairedH.has(i)).map(([i, n]) => opt("H:" + i, n)).join("")}</optgroup>`;
+
+  // 狀態（記住上次選擇；儲存失敗也能正常運作）
+  let sel = { tra: "1000", thsr: "1000", last: "P:1000" };
+  try { Object.assign(sel, JSON.parse(localStorage.getItem("sel") || "{}")); } catch {}
+  if (!tName[sel.tra] || !hName[sel.thsr]) sel = { tra: "1000", thsr: "1000", last: "P:1000" };
+  $("st").value = sel.last;
+  $("st").onchange = e => {
+    const [k, id] = e.target.value.split(":");
+    if (k === "P") { sel.tra = id; sel.thsr = toH.get(id); } else if (k === "T") sel.tra = id; else sel.thsr = id;
+    sel.last = e.target.value; lim.tra = lim.thsr = 10;
+    try { localStorage.setItem("sel", JSON.stringify(sel)); } catch {}
+    render();
+  };
+
+  const data = {}, lim = { tra: 10, thsr: 10 };
+  const [a, b, c] = await Promise.allSettled(["data/tra_today.json", "data/thsr_today.json", "data/special.json"].map(S.load));
+  data.tra = a.value; data.thsr = b.value; data.sp = c.value;
+
+  function board(key, id, body) {
+    const d = data[key], n = S.now();
+    if (!d) return `<p class="muted">${key === "thsr" ? "高鐵時刻資料即將開放。" : "時刻資料載入失敗，請稍後再試。"}</p>`;
+    if (d.date !== n.date) return `<p class="muted">今日時刻表更新中（目前為 ${S.esc(d.date)} 的資料）。</p>`;
+    // 高鐵以站名比對（檔案內附 st：站碼→站名），不依賴站碼是否一致
+    const want = key === "thsr" && d.st ? Object.keys(d.st).find(k => d.st[k] === hName[id]) : id;
+    if (!want) return `<p class="muted">此站暫無資料。</p>`;
+    if (key === "thsr" && d.abnormal) return `<p class="muted">⚠️ 今日高鐵營運異常，暫不顯示時刻，請以高鐵官方公告為準。</p>`;
+    const rows = [];
+    for (const t of d.trains) {
+      const i = t.s.findIndex(s => s[0] === want);
+      if (i < 0 || i === t.s.length - 1) continue;          // 沒停靠，或是終點站（不再發車）
+      const dep = t.s[i][2] ?? t.s[i][1];
+      if (dep >= n.min) rows.push([dep, t]);
+    }
+    rows.sort((x, y) => x[0] - y[0]);
+    if (!rows.length) return `<p class="muted">今日已無後續班次。</p>`;
+    const more = rows.length > lim[key] ? `<button class="btn ghost" data-more="${key}">顯示更多</button>` : "";
+    return `<ul class="rows">${rows.slice(0, lim[key]).map(([dep, t]) =>
+      `<li><b>${S.hm(dep)}</b><span>${S.esc(t.n)} 次　${S.esc(t.t)}</span><em>往${S.esc(t.e)}</em></li>`).join("")}</ul>${more}` +
+      `<p class="note">資料日期：${S.esc(d.date)}，更新於 ${S.esc((d.updated_at || "").slice(5, 16).replace("T", " "))}</p>`;
+  }
+
+  function special() {
+    const n = S.now();
+    if (!data.sp) return `<p class="muted">特殊車次資料載入失敗。</p>`;
+    const day = data.sp.dates[n.date];
+    if (!day) return `<p class="muted">目前沒有今日的特殊車次資料。</p>`;
+    if (!day.trains.length) return `<p class="muted">今日沒有特殊車次。</p>`;
+    return `<p>今日共 <b>${day.trains.length}</b> 班特殊車次：</p><div class="chips">` +
+      day.trains.slice(0, 12).map(([no, ty, s, e]) => `<span>${S.esc(no)} ${S.esc(ty)} ${S.esc(s)}→${S.esc(e)}</span>`).join("") +
+      (day.trains.length > 12 ? `<span>…</span>` : "") + `</div><p class="note">資料更新於 ${S.esc((day.u || "").slice(5, 16).replace("T", " "))}</p>`;
+  }
+
+  function render() {
+    $("tn").textContent = tName[sel.tra]; $("hn").textContent = hName[sel.thsr];
+    $("tb").innerHTML = board("tra", sel.tra);
+    $("hb").innerHTML = board("thsr", sel.thsr);
+    $("sp").innerHTML = special();
+  }
+  document.addEventListener("click", e => { const k = e.target.dataset?.more; if (k) { lim[k] += 10; render(); } });
+  render();
+  setInterval(render, 60000);   // 每分鐘更新「接下來的班次」
+})();
+</script>
+</body>
+</html>
