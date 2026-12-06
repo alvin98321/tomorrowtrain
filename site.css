@@ -31,3 +31,13 @@ ul.rows em{font-style:normal;color:var(--muted);font-size:.9rem}
 .prose h2{margin-top:1.4rem}
 .prose li{margin:.2rem 0}
 footer{max-width:46rem;margin:0 auto;padding:0 1rem 2rem;color:var(--muted);font-size:.85rem}
+
+main.wide{max-width:64rem}
+body:has(main.wide) footer{max-width:64rem}
+.cols{display:grid;grid-template-columns:1fr;gap:0 1rem;align-items:start}
+@media (min-width:860px){.cols{grid-template-columns:1fr 1fr}}
+.cols select{margin-bottom:.6rem}
+.tabs{display:flex;gap:.5rem;margin:.4rem 0}
+.tabs button{padding:.4rem 1rem;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:.95rem;cursor:pointer}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}
+.ctl{margin:0 0 1rem;text-align:center}

@@ -9,7 +9,7 @@
 <script src="site.js"></script>
 </head>
 <body>
-<main>
+<main class="wide">
   <section class="card">
     <h1>明日號 Discord 機器人</h1>
     <p>在 Discord 查詢臺鐵與高鐵的列車資訊，並可推播特殊車次通知。</p>
@@ -22,14 +22,18 @@
     <a id="invite" class="btn" target="_blank" rel="noopener">邀請機器人加入伺服器</a>
   </section>
 
-  <section class="card">
-    <label for="st">選擇車站</label>
-    <select id="st"></select>
-    <p class="note">臺鐵與高鐵共構的車站會同時切換兩邊；只有單一系統的車站，只會切換該系統。</p>
-  </section>
-
-  <section class="card"><h2>臺鐵 <small id="tn"></small></h2><div id="tb">載入中…</div></section>
-  <section class="card"><h2>高鐵 <small id="hn"></small></h2><div id="hb">載入中…</div></section>
+  <div class="cols">
+    <section class="card">
+      <h2>臺鐵</h2>
+      <select id="ts" aria-label="臺鐵車站"></select>
+      <div id="tb">載入中…</div>
+    </section>
+    <section class="card">
+      <h2>高鐵</h2>
+      <select id="hs" aria-label="高鐵車站"></select>
+      <div id="hb">載入中…</div>
+    </section>
+  </div>
 
   <section class="card">
     <h2>今日特殊車次</h2>
@@ -46,27 +50,21 @@
   let st;
   try { st = await S.load("stations.json"); } catch { $("tb").textContent = "車站清單載入失敗，請稍後再試。"; return; }
   const tName = Object.fromEntries(st.tra), hName = Object.fromEntries(st.thsr);
-  const toH = new Map(st.pairs), pairedT = new Set(st.pairs.map(p => p[0])), pairedH = new Set(st.pairs.map(p => p[1]));
+  const fill = (el, list) => { el.innerHTML = list.map(([i, n]) => `<option value="${i}">${S.esc(n)}</option>`).join(""); };
+  fill($("ts"), st.tra); fill($("hs"), st.thsr);
 
-  // 車站選單：共構站 / 僅臺鐵 / 僅高鐵
-  const opt = (v, t) => `<option value="${v}">${S.esc(t)}</option>`;
-  $("st").innerHTML =
-    `<optgroup label="臺鐵／高鐵共構站">${st.pairs.map(([t, h]) => opt("P:" + t, tName[t] === hName[h] ? tName[t] : `${tName[t]}／${hName[h]}`)).join("")}</optgroup>` +
-    `<optgroup label="僅臺鐵">${st.tra.filter(([i]) => !pairedT.has(i)).map(([i, n]) => opt("T:" + i, n)).join("")}</optgroup>` +
-    `<optgroup label="僅高鐵">${st.thsr.filter(([i]) => !pairedH.has(i)).map(([i, n]) => opt("H:" + i, n)).join("")}</optgroup>`;
-
-  // 狀態（記住上次選擇；儲存失敗也能正常運作）
-  let sel = { tra: "1000", thsr: "1000", last: "P:1000" };
-  try { Object.assign(sel, JSON.parse(localStorage.getItem("sel") || "{}")); } catch {}
-  if (!tName[sel.tra] || !hName[sel.thsr]) sel = { tra: "1000", thsr: "1000", last: "P:1000" };
-  $("st").value = sel.last;
-  $("st").onchange = e => {
-    const [k, id] = e.target.value.split(":");
-    if (k === "P") { sel.tra = id; sel.thsr = toH.get(id); } else if (k === "T") sel.tra = id; else sel.thsr = id;
-    sel.last = e.target.value; lim.tra = lim.thsr = 10;
-    try { localStorage.setItem("sel", JSON.stringify(sel)); } catch {}
+  // 臺鐵、高鐵各自選車站，互不連動；各自記住上次的選擇（儲存失敗也能正常運作）
+  let sel = { tra: "1000", thsr: "1000" };
+  try { Object.assign(sel, JSON.parse(localStorage.getItem("sel2") || "{}")); } catch {}
+  if (!tName[sel.tra]) sel.tra = "1000";
+  if (!hName[sel.thsr]) sel.thsr = "1000";
+  $("ts").value = sel.tra; $("hs").value = sel.thsr;
+  const pick = key => e => {
+    sel[key] = e.target.value; lim[key] = 10;
+    try { localStorage.setItem("sel2", JSON.stringify(sel)); } catch {}
     render();
   };
+  $("ts").onchange = pick("tra"); $("hs").onchange = pick("thsr");
 
   const data = {}, lim = { tra: 10, thsr: 10 };
   const [a, b, c] = await Promise.allSettled(["data/tra_today.json", "data/thsr_today.json", "data/special.json"].map(S.load));
@@ -107,7 +105,6 @@
   }
 
   function render() {
-    $("tn").textContent = tName[sel.tra]; $("hn").textContent = hName[sel.thsr];
     $("tb").innerHTML = board("tra", sel.tra);
     $("hb").innerHTML = board("thsr", sel.thsr);
     $("sp").innerHTML = special();

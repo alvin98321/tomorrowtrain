@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>近期特殊車次｜明日號</title>
+<link rel="icon" href="data:image/svg+xml,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;text y=%22.9em%22 font-size=%2290%22&gt;🚆&lt;/text&gt;&lt;/svg&gt;">
+<link rel="stylesheet" href="site.css">
+<script src="site.js"></script>
+</head>
+<body>
+<main class="wide">
+  <section class="card">
+    <h1>近期特殊車次</h1>
+    <div class="tabs"><button data-mode="date">依日期</button><button data-mode="type">依車種</button></div>
+    <p class="note" id="range"></p>
+    <p class="note">特殊車次是指不在臺鐵定期車次表內的列車。較遠日期的資料每兩天更新一次，各日期標題旁標示了更新時間。</p>
+  </section>
+  <div class="ctl"><button class="btn ghost" id="past"></button></div>
+  <div id="out">載入中…</div>
+  <div class="ctl"><button class="btn ghost" id="far"></button></div>
+</main>
+<script>
+(async () => {
+  const S = SITE, $ = id => document.getElementById(id);
+  const GROUPS = ["加班車", "鳴日號", "海風號", "山嵐號", "藍皮普快", "區間(專車)", "自強(專車)", "其他特殊列車"];
+  function classify(type) {
+    if (/鳴日/.test(type)) return "鳴日號";
+    if (/海風/.test(type)) return "海風號";
+    if (/山嵐/.test(type)) return "山嵐號";
+    if (/藍皮/.test(type)) return "藍皮普快";
+    if (/^區間.*專/.test(type)) return "區間(專車)";
+    if (/^自強.*專/.test(type)) return "自強(專車)";
+    if (!/專/.test(type) && /^(區間|自強|PP自強|柴自強|普悠瑪|太魯閣|莒光|復興|普快)/.test(type)) return "加班車";
+    return "其他特殊列車";
+  }
+  const addDays = (s, n) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const wk = s => "日一二三四五六"[new Date(s + "T00:00:00Z").getUTCDay()];
+  const md = s => s.slice(5).replace("-", "/");
+  const upd = u => (u || "").slice(5, 16).replace("T", " ");
+  const sortNo = (a, b) => (+a[0] || 0) - (+b[0] || 0) || String(a[0]).localeCompare(String(b[0]));
+
+  let sp;
+  try { sp = await S.load("data/special.json"); }
+  catch { $("out").innerHTML = `<div class="card"><p class="muted">特殊車次資料載入失敗，請稍後再試。</p></div>`; return; }
+
+  const v = { mode: "date", past: false, far: false };
+  try { Object.assign(v, JSON.parse(localStorage.getItem("spv") || "{}")); } catch {}
+  const save = () => { try { localStorage.setItem("spv", JSON.stringify(v)); } catch {} };
+
+  const byDate = (days, today) => days.map(d => {
+    const day = sp.dates[d], list = day.trains.slice().sort(sortNo);
+    const tag = d === today ? "今日　" : d < today ? "已過　" : "";
+    return `<section class="card"><h2>${md(d)}（週${wk(d)}）<small>${tag}${list.length ? list.length + " 班" : ""}</small></h2>` +
+      (list.length ? `<ul class="rows">${list.map(([no, ty, s, e]) => `<li><b>${S.esc(no)}</b><span>${S.esc(ty)}</span><em>${S.esc(s)}→${S.esc(e)}</em></li>`).join("")}</ul>` : `<p class="muted">無特殊車次</p>`) +
+      `<p class="note">資料更新於 ${S.esc(upd(day.u))}</p></section>`;
+  }).join("");
+
+  const byType = days => {
+    const g = Object.fromEntries(GROUPS.map(n => [n, []]));
+    for (const d of days) for (const t of sp.dates[d].trains) g[classify(t[1])].push([d, t]);
+    return GROUPS.filter(n => g[n].length).map(n => {
+      const rows = g[n].sort((a, b) => a[0].localeCompare(b[0]) || sortNo(a[1], b[1]));
+      const showType = n === "加班車" || n === "其他特殊列車";
+      return `<section class="card"><h2>${n}<small>${rows.length} 班次</small></h2><ul class="rows">${rows.map(([d, [no, ty, s, e]]) =>
+        `<li><b>${md(d)}</b><span>${S.esc(no)} 次${showType ? "　" + S.esc(ty) : ""}</span><em>${S.esc(s)}→${S.esc(e)}</em></li>`).join("")}</ul></section>`;
+    }).join("") || `<div class="card"><p class="muted">這個範圍沒有特殊車次。</p></div>`;
+  };
+
+  function render() {
+    const today = S.now().date, start = addDays(today, v.past ? -7 : 0), end = addDays(today, v.far ? 30 : 14);
+    const days = Object.keys(sp.dates).filter(d => d >= start && d <= end).sort();
+    document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === v.mode));
+    $("past").textContent = v.past ? "隱藏過去 7 天" : "顯示過去 7 天";
+    $("far").textContent = v.far ? "只顯示到未來 14 天" : "顯示到未來 30 天";
+    $("range").textContent = `顯示範圍：${start} ～ ${end}`;
+    $("out").innerHTML = !days.length ? `<div class="card"><p class="muted">這個範圍目前沒有資料。</p></div>`
+      : v.mode === "date" ? byDate(days, today) : byType(days);
+  }
+  document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { v.mode = b.dataset.mode; save(); render(); });
+  $("past").onclick = () => { v.past = !v.past; save(); render(); };
+  $("far").onclick = () => { v.far = !v.far; save(); render(); };
+  render();
+  setInterval(render, 600000);   // 跨日時自動更新日期範圍
+})();
+</script>
+</body>
+</html>
