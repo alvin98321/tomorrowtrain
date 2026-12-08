@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>找車次｜明日號</title>
+<link rel="icon" href="data:image/svg+xml,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;text y=%22.9em%22 font-size=%2290%22&gt;🚆&lt;/text&gt;&lt;/svg&gt;">
+<link rel="stylesheet" href="site.css">
+<script src="site.js"></script>
+</head>
+<body>
+<main>
+  <section class="card">
+    <h1>找車次</h1>
+    <form id="f">
+      <div class="tabs"><button type="button" data-sys="tra" class="on">臺鐵</button><button type="button" data-sys="thsr">高鐵</button></div>
+      <label for="no">車次</label>
+      <input class="fld" id="no" inputmode="numeric" autocomplete="off" placeholder="例如 123">
+      <label for="dt">日期</label>
+      <input class="fld" id="dt" type="date">
+      <button class="btn" type="submit">查詢</button>
+    </form>
+    <p class="note">目前只開放查詢當天的車次。</p>
+  </section>
+  <div id="res"></div>
+</main>
+<script>
+(async () => {
+  const S = SITE, $ = id => document.getElementById(id);
+  const today = S.now().date;
+  $("dt").value = today;
+  // 之後要開放非當日查詢：在這裡新增其他日期的資料來源（例如長期時刻表），並放寬 search() 裡的日期限制。
+  const LOADERS = { tra: () => S.load("data/tra_today.json"), thsr: () => S.load("data/thsr_today.json") };
+  const key = n => String(n).trim().replace(/^0+/, "");
+  const tm = m => S.hm(m) + (m >= 1440 ? "⁺¹" : "");   // ⁺¹ 代表次日
+  const msg = t => { $("res").innerHTML = `<section class="card"><p class="muted">${t}</p></section>`; };
+
+  let st = { tra: [], thsr: [] };
+  try { st = await S.load("stations.json"); } catch {}
+  const names = { tra: Object.fromEntries(st.tra), thsr: Object.fromEntries(st.thsr) };
+  let sys = "tra", passFile = null;
+
+  document.querySelectorAll("[data-sys]").forEach(b => b.onclick = () => {
+    sys = b.dataset.sys;
+    document.querySelectorAll("[data-sys]").forEach(x => x.classList.toggle("on", x === b));
+    $("res").innerHTML = "";
+  });
+
+  // 每個停靠站之間的通過站：臺鐵來自 tra_pass.json（依里程資料推估），高鐵由車站順序算出
+  async function gapsOf(t, d) {
+    const ids = t.s.map(x => x[0]);
+    if (sys === "thsr") {
+      const order = st.thsr.map(x => x[0]);
+      return ids.slice(1).map((b, i) => {
+        const x = order.indexOf(ids[i]), y = order.indexOf(b);
+        if (x < 0 || y < 0) return [];
+        return x < y ? order.slice(x + 1, y) : order.slice(y + 1, x).reverse();
+      });
+    }
+    if (!passFile) { try { passFile = await S.load("data/tra_pass.json"); } catch { passFile = { p: {} }; } }
+    if (passFile.date !== d.date) return null;
+    const g = passFile.p[t.n];
+    return g === undefined ? null : g;
+  }
+
+  function draw(t, d, gaps, showPass, nameOf) {
+    const hasPass = gaps && gaps.some(g => g && g.length);
+    let rows = "";
+    t.s.forEach(([id, a, b], i) => {
+      rows += `<li><b>${b !== undefined && b !== a ? `${tm(a)} / ${tm(b)}` : tm(a)}</b><span>${S.esc(nameOf(id))}</span></li>`;
+      if (showPass && gaps && gaps[i]) rows += gaps[i].map(p => `<li class="pass"><b>通過</b><span>${S.esc(nameOf(p))}</span></li>`).join("");
+    });
+    const note = !gaps ? "這班車目前沒有通過站資料。" : !hasPass ? "這班車沒有通過站（每一站都停靠）。" : sys === "tra" ? "通過站是依里程資料推估，僅供參考。" : "";
+    $("res").innerHTML = `<section class="card"><h2>${S.esc(t.n)} 次　${S.esc(t.t)}</h2>` +
+      `<p class="muted">往${S.esc(t.e)}　停靠 ${t.s.length} 站　資料日期 ${S.esc(d.date)}</p>` +
+      (hasPass ? `<p><button class="btn ghost" id="tg">${showPass ? "只顯示停靠站" : "顯示通過站"}</button></p>` : "") +
+      `<ul class="rows stops">${rows}</ul>` + (note ? `<p class="note">${note}</p>` : "") + `</section>`;
+    if (hasPass) $("tg").onclick = () => draw(t, d, gaps, !showPass, nameOf);
+  }
+
+  async function search() {
+    const no = key($("no").value), date = $("dt").value || today;
+    if (!no) return msg("請輸入車次。");
+    if (date !== today) return msg(`目前只開放查詢當天（${today}）的車次，其他日期的查詢功能開發中。`);
+    let d;
+    try { d = await LOADERS[sys](); } catch { return msg("時刻資料載入失敗，請稍後再試。"); }
+    if (d.date !== today) return msg(`今日時刻表更新中（目前為 ${S.esc(d.date)} 的資料），請稍後再試。`);
+    if (sys === "thsr" && d.abnormal) return msg("⚠️ 今日高鐵營運異常，暫不提供車次時刻，請以高鐵官方公告為準。");
+    const t = d.trains.find(x => key(x.n) === no);
+    if (!t) return msg(`找不到${sys === "tra" ? "臺鐵" : "高鐵"}車次 ${S.esc(no)}：今天可能沒有這班車，或車次輸入有誤。`);
+    const nameOf = id => (sys === "thsr" && d.st && d.st[id]) || names[sys][id] || id;
+    draw(t, d, await gapsOf(t, d), false, nameOf);
+  }
+  $("f").addEventListener("submit", e => { e.preventDefault(); search(); });
+})();
+</script>
+</body>
+</html>
