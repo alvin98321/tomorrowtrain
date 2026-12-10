@@ -7,6 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;text y=%22.9em%22 font-size=%2290%22&gt;🚆&lt;/text&gt;&lt;/svg&gt;">
 <link rel="stylesheet" href="site.css">
 <script src="site.js"></script>
+<script src="board.js"></script>
 </head>
 <body>
 <main class="wide">
@@ -22,17 +23,10 @@
     <a id="invite" class="btn" target="_blank" rel="noopener">邀請機器人加入伺服器</a>
   </section>
 
-  <div class="cols">
-    <section class="card">
-      <h2>臺鐵</h2>
-      <div id="tp"></div>
-      <div id="tb">載入中…</div>
-    </section>
-    <section class="card">
-      <h2>高鐵</h2>
-      <div id="hp"></div>
-      <div id="hb">載入中…</div>
-    </section>
+  <div class="deck">
+    <section class="unit"><div id="tp"></div><div id="tb">載入中…</div></section>
+    <div class="clockcol"><div id="clk"></div></div>
+    <section class="unit"><div id="hp"></div><div id="hb">載入中…</div></section>
   </div>
 
   <section class="card">
@@ -59,38 +53,16 @@
   try { Object.assign(sel, JSON.parse(localStorage.getItem("sel2") || "{}")); } catch {}
   if (!tName[sel.tra]) sel.tra = "1000";
   if (!hName[sel.thsr]) sel.thsr = "1000";
+  const save = () => { try { localStorage.setItem("sel2", JSON.stringify(sel)); } catch {} };
   const make = (el, key, list) => S.picker(el, {
     key, list, value: sel[key], positions: () => posData && posData[key],
-    onPick: id => { sel[key] = id; lim[key] = 10; try { localStorage.setItem("sel2", JSON.stringify(sel)); } catch {} render(); },
+    onPick: id => { sel[key] = id; save(); (key === "tra" ? setTra : setThsr)(); },
   });
   make($("tp"), "tra", st.tra); make($("hp"), "thsr", st.thsr);
 
-  const data = {}, lim = { tra: 10, thsr: 10 };
+  const data = {};
   const [a, b, c] = await Promise.allSettled(["data/tra_today.json", "data/thsr_today.json", "data/special.json"].map(S.load));
   data.tra = a.value; data.thsr = b.value; data.sp = c.value;
-
-  function board(key, id, body) {
-    const d = data[key], n = S.now();
-    if (!d) return `<p class="muted">${key === "thsr" ? "高鐵時刻資料即將開放。" : "時刻資料載入失敗，請稍後再試。"}</p>`;
-    if (d.date !== n.date) return `<p class="muted">今日時刻表更新中（目前為 ${S.esc(d.date)} 的資料）。</p>`;
-    // 高鐵以站名比對（檔案內附 st：站碼→站名），不依賴站碼是否一致
-    const want = key === "thsr" && d.st ? Object.keys(d.st).find(k => d.st[k] === hName[id]) : id;
-    if (!want) return `<p class="muted">此站暫無資料。</p>`;
-    if (key === "thsr" && d.abnormal) return `<p class="muted">⚠️ 今日高鐵營運異常，暫不顯示時刻，請以高鐵官方公告為準。</p>`;
-    const rows = [];
-    for (const t of d.trains) {
-      const i = t.s.findIndex(s => s[0] === want);
-      if (i < 0 || i === t.s.length - 1) continue;          // 沒停靠，或是終點站（不再發車）
-      const dep = t.s[i][2] ?? t.s[i][1];
-      if (dep >= n.min) rows.push([dep, t]);
-    }
-    rows.sort((x, y) => x[0] - y[0]);
-    if (!rows.length) return `<p class="muted">今日已無後續班次。</p>`;
-    const more = rows.length > lim[key] ? `<button class="btn ghost" data-more="${key}">顯示更多</button>` : "";
-    return `<ul class="rows">${rows.slice(0, lim[key]).map(([dep, t]) =>
-      `<li><b>${S.hm(dep)}</b><span>${S.esc(t.n)} 次　${S.esc(t.t)}</span><em>往${S.esc(t.e)}</em></li>`).join("")}</ul>${more}` +
-      `<p class="note">資料日期：${S.esc(d.date)}，更新於 ${S.esc((d.updated_at || "").slice(5, 16).replace("T", " "))}</p>`;
-  }
 
   function special() {
     const n = S.now();
@@ -103,14 +75,12 @@
       (day.trains.length > 12 ? `<span>…</span>` : "") + `</div><p class="note">資料更新於 ${S.esc((day.u || "").slice(5, 16).replace("T", " "))}</p>`;
   }
 
-  function render() {
-    $("tb").innerHTML = board("tra", sel.tra);
-    $("hb").innerHTML = board("thsr", sel.thsr);
-    $("sp").innerHTML = special();
-  }
-  document.addEventListener("click", e => { const k = e.target.dataset?.more; if (k) { lim[k] += 10; render(); } });
-  render();
-  setInterval(render, 60000);   // 每分鐘更新「接下來的班次」
+  Board.start();
+  const traB = Board.tra($("tb")), thsrB = Board.thsr($("hb"), st.thsr);
+  const setTra = () => traB.set({ d: data.tra, id: sel.tra, nameOf: tName });
+  const setThsr = () => thsrB.set({ d: data.thsr, name: hName[sel.thsr] });
+  setTra(); setThsr(); $("sp").innerHTML = special();
+  setInterval(() => { traB.refresh(); thsrB.refresh(); $("sp").innerHTML = special(); }, 30000);   // 每 30 秒更新「接下來的班次」
 })();
 </script>
 </body>

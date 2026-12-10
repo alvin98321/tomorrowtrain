@@ -54,3 +54,78 @@ input.fld{margin-bottom:.8rem}
 .picker .x{color:var(--muted);margin-left:.3rem;font-size:1rem;padding:0 .3rem}
 ul.rows li.pass{color:var(--muted);font-size:.9rem;padding:.2rem 0 .2rem .8rem;border-left:2px dotted var(--line);margin-left:.4rem;grid-template-columns:3.6rem 1fr}
 ul.rows.stops li{grid-template-columns:7rem 1fr}
+
+/* ===== 首頁看板（board.js） ===== */
+.deck{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:1000px;margin:0 auto 1rem}
+.deck .unit{min-width:0}
+.deck .picker{margin-bottom:10px}
+.clockcol{display:none}
+@media (min-width:860px){
+  .deck{grid-template-columns:minmax(0,1fr) 120px minmax(0,1fr);gap:0 18px;align-items:start}
+  .clockcol{display:flex;justify-content:center;align-self:center;padding-top:44px}
+  .bz .tm7{display:none}
+}
+.bz{padding:12px;border-radius:18px;box-sizing:border-box;box-shadow:0 12px 26px rgba(0,0,0,.4),inset 0 2px 2px rgba(255,255,255,.6),inset 0 -3px 5px rgba(0,0,0,.55);font-family:'Microsoft JhengHei','Noto Sans TC',sans-serif}
+@media (max-width:520px){.bz{padding:8px;border-radius:14px}}
+.bz.a{background:linear-gradient(145deg,#b4b8c0 0%,#50535b 26%,#9296a0 50%,#363840 76%,#767a84 100%)}
+.bz.b{background:linear-gradient(145deg,#8f939d 0%,#2c2e35 28%,#6d717c 52%,#202228 78%,#555963 100%)}
+.bz .in{border-radius:8px;overflow:hidden;box-shadow:0 0 0 3px #0b0b0d,inset 0 0 16px rgba(0,0,0,.9)}
+.bz button{font:inherit;cursor:pointer;background:none;border:0;padding:0;color:inherit}
+.bz .msg{margin:14px 12px;font-size:14px;line-height:1.5}
+.bz .ft{display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:12px;height:34px;box-sizing:border-box}
+.bz .ft .pgr{display:flex;gap:10px;align-items:center}
+.bz .ft .pgr i{font-style:normal}
+.bz .ft button:disabled{opacity:.4;cursor:default}
+.bz .lk{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-top:6px}
+.bz .lk a{color:#fff;text-decoration:underline}
+.bz .tm7{display:flex;align-items:center}
+.bz .tm7 .dg{width:10px;height:17px;margin-left:3px;fill:currentColor}
+.bz .tm7 .co{margin-left:3px;fill:currentColor}
+/* 臺鐵 */
+.bz.tr .in{background:#13267a;color:#fff}
+.bz.tr .hd{text-align:center;padding:7px 0 3px;line-height:1.2}
+.bz.tr .hd b{display:block;font-size:15px;letter-spacing:.6em;padding-left:.6em}
+.bz.tr .hd span{font-size:12px;letter-spacing:.05em}
+.bz.tr .ch{position:relative;height:26px;margin:0 auto}
+.bz.tr .ch span{position:absolute;top:3px;transform:translateX(-50%);font-size:9px;line-height:1.1;text-align:center;white-space:nowrap;color:#e8edff}
+.bz.tr .rws{margin:0 auto}
+.bz.tr .rw{margin:0 0 3px;cursor:pointer;border-radius:2px;line-height:0}
+.bz.tr .rw.on{outline:2px solid #ffd54a;outline-offset:1px}
+.bz.tr .rw:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.bz.tr canvas.led{display:block}
+.bz.tr .ft{background:#5a0a20;color:#ff7d8c;font-weight:700;text-shadow:0 0 5px rgba(255,60,90,.6)}
+.bz.tr .tm7{color:#ff5a6e}
+.bz.tr .pv{background:#0a2c78;border-top:1px solid #3a63c4;border-bottom:1px solid #3a63c4;padding:9px 12px 7px;margin:0 0 5px;line-height:1.3}
+.bz.tr .pv .g{display:grid;grid-template-columns:1fr 26px 1fr 26px 1fr auto;column-gap:4px;align-items:center;text-align:center}
+.bz.tr .pv .n{font-size:16px;font-weight:700}
+.bz.tr .pv .t{font-size:13px;color:#cfe0ff;font-variant-numeric:tabular-nums}
+.bz.tr .pv .ar{position:relative;height:3px;background:#fff;width:20px;justify-self:center}
+.bz.tr .pv .ar:after{content:'';position:absolute;right:-5px;top:-5px;border-left:8px solid #fff;border-top:6.5px solid transparent;border-bottom:6.5px solid transparent}
+.bz.tr .pv .ds{font-size:16px;font-weight:700;padding-left:10px;margin-left:6px;border-left:1px solid #5d82da;text-align:left}
+.bz.tr .pv .ds small{display:block;font-size:11px;font-weight:500;color:#cfe0ff}
+.bz.tr .pv .ti{justify-self:center;margin-top:2px}
+.bz.tr .pv .lk{color:#b9cdff}
+/* 高鐵 */
+.bz.th .in{background:#06070a;color:#fff}
+.bz.th .hd2{background:#f26b1d;color:#fff;font-weight:900;font-size:15px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;height:32px}
+.bz.th .lb{display:grid;grid-template-columns:56px 1fr 84px 64px;padding:0 20px 0 18px;font-size:11px;color:#8fa6ff;font-weight:700;height:24px;align-items:center}
+.bz.th .r{display:grid;grid-template-columns:56px 1fr 84px 64px;align-items:center;height:38px;margin:0 8px 4px;padding:0 12px 0 10px;border-radius:999px;background:linear-gradient(180deg,#2c2e36,#0c0d11);box-shadow:inset 0 0 0 1px rgba(95,125,255,.35),0 1px 2px #000;font-size:19px;font-weight:900;font-variant-numeric:tabular-nums;cursor:pointer}
+.bz.th .r.on{box-shadow:inset 0 0 0 2px #8794ff,0 1px 2px #000}
+.bz.th .r:focus-visible{outline:2px solid #fff}
+.bz.th .r .d{color:#27e48c;text-shadow:0 0 6px rgba(39,228,140,.55)}
+.bz.th .r .fs{font-size:15px;text-align:right}
+.bz.th .ft{color:#9fb0ff}
+.bz.th .tm7{color:#27e48c}
+.bz.th .tp{background:#101218;margin:0 8px 6px;border-radius:14px;padding:8px 10px 6px;box-shadow:inset 0 0 0 1px rgba(95,125,255,.28)}
+.bz.th .lk{color:#9fb0ff}
+.bz.th .nl{position:relative;height:74px}
+.bz.th .nl .w{position:absolute;left:20px;right:20px;top:0;bottom:0}
+.bz.th .nl .bar{position:absolute;top:13px;height:3px;border-radius:2px}
+.bz.th .nl .st{position:absolute;top:0;transform:translateX(-50%);text-align:center;width:36px;line-height:1.15}
+.bz.th .nl .st i{display:block;width:10px;height:10px;border-radius:50%;background:#7a88ff;margin:9px auto 5px}
+.bz.th .nl .st b{display:block;font-size:12px;color:#fff;font-weight:700}
+.bz.th .nl .st u{display:block;font-size:10px;color:#b6c2ff;text-decoration:none;font-variant-numeric:tabular-nums}
+.bz.th .nl .st.pa i{background:#4c505c}.bz.th .nl .st.pa b,.bz.th .nl .st.pa u{color:#6d7282}
+.bz.th .nl .st.cu i{background:#101218;border:2px solid #fff;box-sizing:border-box}
+.bz.th .nl .ps{position:absolute;top:11px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;border:1px solid #5a5f6d;box-sizing:border-box;background:#101218}
+@media (min-width:860px){.bz.th .nl .st{width:44px}.bz.th .nl .st b{font-size:13px}.bz.th .nl .st u{font-size:11px}}
