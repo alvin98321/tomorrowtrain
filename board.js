@@ -4,7 +4,7 @@
 //   點選車次可展開停靠站預覽；另含時鐘（橫向）與七段顯示器時間（直向）
 (function () {
   const S = window.SITE;
-  const PAGE = 6, AUTO_MS = 8000;
+  const PAGE = 6;
   const REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const LED = { bg: "#54091b", dim: "#681024", core: "#ffb0b8", mid: "#ff5468", glow: "rgba(255,40,70,.8)" };
   const $e = (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstChild; };
@@ -24,10 +24,10 @@
     const w = ch.charCodeAt(0) > 0x2e80 ? 16 : 8;
     probe.canvas.width = w; probe.canvas.height = 16;
     probe.fillStyle = "#000"; probe.textAlign = "center"; probe.textBaseline = "alphabetic";
-    probe.font = "bold 15px 'Microsoft JhengHei','Noto Sans TC',sans-serif";
+    probe.font = "500 15px 'Microsoft JhengHei','Noto Sans TC',sans-serif";
     probe.fillText(ch, w / 2, 13.5);
     const px = probe.getImageData(0, 0, w, 16).data, rows = [];
-    for (let y = 0; y < 16; y++) { let r = 0; for (let x = 0; x < w; x++) r = (r << 1) | (px[(y * w + x) * 4 + 3] > 100 ? 1 : 0); rows.push(r); }
+    for (let y = 0; y < 16; y++) { let r = 0; for (let x = 0; x < w; x++) r = (r << 1) | (px[(y * w + x) * 4 + 3] > 120 ? 1 : 0); rows.push(r); }
     return { w, rows };
   }
   const glyph = ch => FONT[ch] || (FONT[ch] = fallback(ch));
@@ -54,36 +54,37 @@
     return { W, cells, key: W + ":" + cells.map(c => c.w).join(",") };
   }
   const dprNow = () => Math.max(1, Math.min(4, window.devicePixelRatio || 1));
+  const MIN_DOTS = 250, P_MAX = 2;               // 一列至少要有 250 個點才放得下 5 個欄位；每個點最大 2 像素
   const bgCache = new Map();
-  function dot(g, cx, cy, r, round) { if (round) { g.beginPath(); g.arc(cx, cy, r, 0, 6.2832); g.fill(); } else g.fillRect(Math.floor(cx), Math.floor(cy), 1, 1); }
-  function background(L, k) {        // 沒亮的點與儲存格底色（同樣大小只畫一次）
-    const key = L.key + "@" + k;
+  function dot(g, cx, cy, r) { g.beginPath(); g.arc(cx, cy, r, 0, 6.2832); g.fill(); }
+  function background(L, s) {        // 沒亮的點與儲存格底色（同樣大小只畫一次）；s = 每個點佔幾個裝置像素
+    const key = L.key + "@" + s.toFixed(3);
     if (!bgCache.has(key)) {
-      const c = document.createElement("canvas"); c.width = L.W * k; c.height = 18 * k;
-      const g = c.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0);
+      const c = document.createElement("canvas"); c.width = Math.round(L.W * s); c.height = Math.round(18 * s);
+      const g = c.getContext("2d"); g.setTransform(s, 0, 0, s, 0, 0);
       for (const cell of L.cells) {
         g.fillStyle = LED.bg; g.fillRect(cell.x, 0, cell.w, 18);
-        if (k >= 2) { g.fillStyle = LED.dim; for (let y = 0; y < 16; y++) for (let x = 0; x < cell.w; x++) dot(g, cell.x + x + .5, 1 + y + .5, .3, true); }
+        if (s >= 1.5) { g.fillStyle = LED.dim; for (let y = 0; y < 16; y++) for (let x = 0; x < cell.w; x++) dot(g, cell.x + x + .5, 1 + y + .5, .3); }
       }
       bgCache.set(key, c);
     }
     return bgCache.get(key);
   }
-  function paint(cv, L, texts, off) {
-    const k = dprNow(), round = k >= 2;
-    cv.width = L.W * k; cv.height = 18 * k;
+  function paint(cv, L, texts, off, p) {
+    const s = (p || 1) * dprNow(), glow = s >= 2.2;
+    cv.width = Math.round(L.W * s); cv.height = Math.round(18 * s);
     const g = cv.getContext("2d"); if (!g) return;
-    g.drawImage(background(L, k), 0, 0);
-    g.setTransform(k, 0, 0, k, 0, 0);
+    g.drawImage(background(L, s), 0, 0);
+    g.setTransform(s, 0, 0, s, 0, 0);
     L.cells.forEach((cell, i) => {
       let c = cols(REDUCED ? fitChars(texts[i], cell.w) : texts[i]);
       const n = c.length, scroll = !REDUCED && n > cell.w, loop = n + 24;
       const shift = scroll ? 0 : ({ l: 0, c: Math.floor((cell.w - n) / 2), r: cell.w - n }[cell.al]);
       const lit = (x) => scroll ? (((x + (off[i] || 0)) % loop) < n ? c[(x + (off[i] || 0)) % loop] : 0) : (x - shift >= 0 && x - shift < n ? c[x - shift] : 0);
-      for (const pass of round ? [0, 1, 2] : [0]) {
-        g.shadowColor = LED.glow; g.shadowBlur = pass === 0 && round ? 2.4 * k : 0;
+      for (const pass of glow ? [0, 1, 2] : [1]) {
+        g.shadowColor = LED.glow; g.shadowBlur = pass === 0 ? s * 1.1 : 0;
         g.fillStyle = pass === 2 ? LED.core : LED.mid;
-        for (let x = 0; x < cell.w; x++) { const bits = lit(x); if (!bits) continue; for (let y = 0; y < 16; y++) if ((bits >> y) & 1) dot(g, cell.x + x + .5, 1 + y + .5, pass === 2 ? .17 : .42, round); }
+        for (let x = 0; x < cell.w; x++) { const bits = lit(x); if (!bits) continue; for (let y = 0; y < 16; y++) if ((bits >> y) & 1) dot(g, cell.x + x + .5, 1 + y + .5, pass === 2 ? .17 : (glow ? .42 : .48)); }
       }
       g.shadowBlur = 0;
     });
@@ -92,7 +93,7 @@
   const marquees = new Set();
   setInterval(() => {
     if (document.hidden) return;
-    for (const m of marquees) { m.off = m.off.map((o, i) => m.scroll[i] ? o + 1 : o); paint(m.cv, m.L, m.texts, m.off); }
+    for (const m of marquees) { m.off = m.off.map((o, i) => m.scroll[i] ? o + 1 : o); paint(m.cv, m.L, m.texts, m.off, m.p); }
   }, 110);
 
   // ---------- 共用：位置、分頁、時間 ----------
@@ -142,12 +143,6 @@
       else if (b.dataset.a === "close") st.open = null;
       redraw();
     });
-    el.addEventListener("mouseenter", () => { st.hover = true; }); el.addEventListener("mouseleave", () => { st.hover = false; });
-    el.addEventListener("focusin", () => { st.hover = true; }); el.addEventListener("focusout", () => { st.hover = false; });
-    if (!REDUCED) setInterval(() => {
-      const pages = Math.ceil(st.rows.length / PAGE);
-      if (pages > 1 && !st.open && !st.hover && !document.hidden) { st.page = (st.page + 1) % pages; redraw(); }
-    }, AUTO_MS);
   }
   const pgText = (st) => `第 ${st.page + 1}/${Math.max(1, Math.ceil(st.rows.length / PAGE))} 頁`;
   const trainLink = (sys, n) => `train.html?sys=${sys}&no=${encodeURIComponent(n)}`;
@@ -159,7 +154,7 @@
     return [shortType(base), rest];
   }
   function tra(el) {
-    const st = { d: null, id: null, rows: [], page: 0, open: null, hover: false, nameOf: {} };
+    const st = { d: null, id: null, rows: [], page: 0, open: null, nameOf: {} };
     el.classList.add("bz", "a", "tr");
     el.innerHTML = `<div class="in"><div class="hd"><b>開車資訊</b><span>DEPARTURE INFORMATION</span></div><div class="ch"></div><div class="rws"></div><div class="ft"><span class="pgr"><button data-a="prev">上一頁</button><i></i><button data-a="next">下一頁</button></span><span class="tm7"></span></div></div>`;
     const inner = el.querySelector(".in"), rws = el.querySelector(".rws"), ch = el.querySelector(".ch");
@@ -195,25 +190,27 @@
     }
     function draw() {
       build();
-      const W = Math.max(240, Math.floor(inner.clientWidth || 360)), L = layoutFor(W);
-      ch.style.width = W + "px"; rws.style.width = W + "px";
+      const inW = Math.max(240, Math.floor(inner.clientWidth || 360)), p = Math.max(1, Math.min(P_MAX, inW / MIN_DOTS));
+      const W = Math.floor(inW / p), L = layoutFor(W);
+      ch.style.width = W * p + "px"; rws.style.width = W * p + "px";
       const heads = [["車次", "TRAIN NO."], ["開往", "DESTINATION"], ["車種", "TYPE"], ["開車時間", "DEPT.TIME"], ["備註", "REMARK"]];
-      ch.innerHTML = L.cells.map((c, i) => `<span style="left:${c.x + c.w / 2}px">${heads[i][0]}<br>${heads[i][1]}</span>`).join("");
+      ch.innerHTML = L.cells.map((c, i) => `<span style="left:${(c.x + c.w / 2) * p}px">${heads[i][0]}<br>${heads[i][1]}</span>`).join("");
       const pages = Math.max(1, Math.ceil(st.rows.length / PAGE)); st.page = Math.min(st.page, pages - 1);
       marquees.forEach(m => { if (m.owner === el) marquees.delete(m); });
       rws.innerHTML = "";
       if (st.msg) rws.innerHTML = `<p class="msg">${S.esc(st.msg)}</p>`;
       for (const r of st.rows.slice(st.page * PAGE, st.page * PAGE + PAGE)) {
         const row = $e(`<div class="rw${st.open === r.k ? " on" : ""}" data-k="${S.esc(r.k)}" role="button" tabindex="0" aria-expanded="${st.open === r.k}"><canvas class="led" role="img" aria-label="${S.esc(`${r.no} 次 往${r.dest} ${r.type} ${r.time} ${r.remark}`)}"></canvas></div>`);
-        const cv = row.firstChild; cv.style.width = W + "px"; cv.style.height = "18px";
+        const cv = row.firstChild; cv.style.width = W * p + "px"; cv.style.height = 18 * p + "px";
         const texts = [r.no, r.dest, r.type, r.time, r.remark], off = [0, 0, 0, 0, 0];
-        const scroll = paint(cv, L, texts, off);
-        if (scroll && scroll.some(Boolean)) marquees.add({ owner: el, cv, L, texts, off, scroll });
+        const scroll = paint(cv, L, texts, off, p);
+        if (scroll && scroll.some(Boolean)) marquees.add({ owner: el, cv, L, texts, off, scroll, p });
         rws.appendChild(row);
         if (st.open === r.k) rws.appendChild(preview(r));
       }
       el.querySelector(".pgr i").textContent = pgText(st);
       el.querySelectorAll(".pgr button").forEach(b => { b.disabled = pages < 2; });
+      syncHeights();
     }
     const toggle = (row) => { st.open = st.open === row.dataset.k ? null : row.dataset.k; draw(); };
     rws.addEventListener("click", e => { const row = e.target.closest(".rw"); if (row) toggle(row); });
@@ -226,7 +223,7 @@
   // ---------- 高鐵看板 ----------
   function thsr(el, stationList) {
     const order = stationList.map(x => x[1]);
-    const st = { d: null, id: null, rows: [], page: 0, open: null, hover: false, name: "" };
+    const st = { d: null, id: null, rows: [], page: 0, open: null, name: "" };
     el.classList.add("bz", "b", "th");
     el.innerHTML = `<div class="in"><div class="hd2"><span>高鐵 THSR</span><span class="stn"></span></div><div class="lb"><span>車次</span><span>開往</span><span>開車時間</span><span class="fh"></span></div><div class="rws"></div><div class="ft"><span class="pgr"><button data-a="prev">上一頁</button><i></i><button data-a="next">下一頁</button></span><span class="tm7"></span></div></div>`;
     const rws = el.querySelector(".rws");
@@ -284,6 +281,7 @@
       }
       el.querySelector(".pgr i").textContent = pgText(st);
       el.querySelectorAll(".pgr button").forEach(b => { b.disabled = pages < 2; });
+      syncHeights();
     }
     const toggle = (row) => { st.open = st.open === row.dataset.k ? null : row.dataset.k; draw(); };
     rws.addEventListener("click", e => { const row = e.target.closest(".r"); if (row) toggle(row); });
@@ -292,6 +290,13 @@
     return { set(o) { st.d = o.d; st.name = o.name; st.page = 0; st.open = null; draw(); }, refresh: draw, state: st };
   }
 
+  function syncHeights() {         // 並排時，兩個看板維持一樣高（不並排時取消）
+    const ins = [...document.querySelectorAll(".deck .bz .in")];
+    ins.forEach(e => { e.style.minHeight = ""; });
+    if (ins.length < 2 || !window.matchMedia || !matchMedia("(min-width: 860px)").matches) return;
+    const h = Math.max(...ins.map(e => e.offsetHeight)); if (h) ins.forEach(e => { e.style.minHeight = h + "px"; });
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(syncHeights));
   function start() {
     sprite(); tick();
     setInterval(tick, 5000);
