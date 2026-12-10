@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>找車次｜明日號</title>
 <link rel="icon" href="data:image/svg+xml,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;text y=%22.9em%22 font-size=%2290%22&gt;🚆&lt;/text&gt;&lt;/svg&gt;">
-<link rel="stylesheet" href="site.css">
-<script src="site.js"></script>
+<link rel="stylesheet" href="site.css?v=20261209">
+<script src="site.js?v=20261209"></script>
 </head>
 <body>
 <main>
@@ -92,6 +92,12 @@
     draw(t, d, await gapsOf(t, d), false, nameOf);
   }
   $("f").addEventListener("submit", e => { e.preventDefault(); search(); });
+  // 從首頁看板的「查看完整停靠站」連過來：?sys=tra|thsr&no=車次
+  const q = new URLSearchParams(location.search);
+  if (q.get("no")) {
+    if (q.get("sys") === "thsr" || q.get("sys") === "tra") document.querySelector(`[data-sys="${q.get("sys")}"]`)?.click();
+    $("no").value = q.get("no"); search();
+  }
 })();
 </script>
 </body>
