@@ -1,14 +1,12 @@
 // board.js：首頁的臺鐵／高鐵「看板」
-//   臺鐵：16×16 點陣 LED（canvas，高對比圓點燈珠 + 字距微調）
+//   臺鐵：16×16 點陣 LED（canvas，1 個 LED 點 = 1 個 CSS 像素）
 //   高鐵：黑底膠囊列，預留「自由座」欄位
 //   點選車次可展開停靠站預覽；另含時鐘（橫向）與七段顯示器時間（直向）
 (function () {
   const S = window.SITE;
   const PAGE = 6;
   const REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // 高對比 LED 配色：深黑燈板 + 低調暗點 + 鮮明紅字與微光暈
-  const LED = { bg: "#090b10", dim: "#260b12", core: "#ffd6db", mid: "#ff3b52", glow: "rgba(255,45,70,.65)" };
-  const CHAR_GAP = 1; // 字元之間的 LED 點間距，避免中文字緊貼糊在一起
+  const LED = { bg: "#54091b", dim: "#681024", core: "#ffb0b8", mid: "#ff5468", glow: "rgba(255,40,70,.8)" };
   const $e = (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstChild; };
 
   // ---------- 16×16 點陣字型 ----------
@@ -26,7 +24,7 @@
     const w = ch.charCodeAt(0) > 0x2e80 ? 16 : 8;
     probe.canvas.width = w; probe.canvas.height = 16;
     probe.fillStyle = "#000"; probe.textAlign = "center"; probe.textBaseline = "alphabetic";
-    probe.font = "600 15px 'Microsoft JhengHei','Noto Sans TC',sans-serif";
+    probe.font = "500 15px 'Microsoft JhengHei','Noto Sans TC',sans-serif";
     probe.fillText(ch, w / 2, 13.5);
     const px = probe.getImageData(0, 0, w, 16).data, rows = [];
     for (let y = 0; y < 16; y++) { let r = 0; for (let x = 0; x < w; x++) r = (r << 1) | (px[(y * w + x) * 4 + 3] > 120 ? 1 : 0); rows.push(r); }
@@ -34,41 +32,29 @@
   }
   const glyph = ch => FONT[ch] || (FONT[ch] = fallback(ch));
   function cols(str) {               // 文字 → 欄位陣列（每欄 16 位元，bit y = 第 y 列）
-    const out = [], chars = [...String(str)];
-    chars.forEach((ch, idx) => {
+    const out = [];
+    for (const ch of str) {
       const g = glyph(ch);
-      for (let x = 0; x < g.w; x++) {
-        let c = 0;
-        for (let y = 0; y < 16; y++) c |= ((g.rows[y] >> (g.w - 1 - x)) & 1) << y;
-        out.push(c);
-      }
-      if (idx < chars.length - 1 && ch !== " ") {
-        for (let k = 0; k < CHAR_GAP; k++) out.push(0);
-      }
-    });
+      for (let x = 0; x < g.w; x++) { let c = 0; for (let y = 0; y < 16; y++) c |= ((g.rows[y] >> (g.w - 1 - x)) & 1) << y; out.push(c); }
+    }
     return out;
   }
   function fitChars(str, w) {        // 減少動態效果時：截短並加「…」
     let used = 0, out = "";
-    const chars = [...String(str)];
-    for (let i = 0; i < chars.length; i++) {
-      const ch = chars[i], gw = glyph(ch).w + (i > 0 ? CHAR_GAP : 0);
-      if (used + gw + 8 > w) return out + "…";
-      out += ch; used += gw;
-    }
+    for (const ch of str) { const gw = glyph(ch).w; if (used + gw + 8 > w) return out + "…"; out += ch; used += gw; }
     return out;
   }
 
   // ---------- 臺鐵 LED 列 ----------
-  const BASE = [56, 74, 74, 66, 74], GAP = 5, PAD = 3;   // 車次、開往、車種、開車時間、備註（點）
+  const BASE = [56, 72, 72, 64, 72], GAP = 5, PAD = 3;   // 車次、開往、車種、開車時間、備註（點）
   function layoutFor(W) {
-    const f = (W - PAD * 2 - GAP * 4) / 344; let x = PAD;
+    const f = (W - PAD * 2 - GAP * 4) / 336; let x = PAD;
     const cells = BASE.map((b, i) => { const c = { x, w: Math.max(i ? 40 : 30, Math.round(b * f)), al: i ? "c" : "r" }; x += c.w + GAP; return c; });
     cells[4].w = Math.max(40, W - PAD - cells[4].x);
     return { W, cells, key: W + ":" + cells.map(c => c.w).join(",") };
   }
   const dprNow = () => Math.max(1, Math.min(4, window.devicePixelRatio || 1));
-  const MIN_DOTS = 250, P_MAX = 2;
+  const MIN_DOTS = 250, P_MAX = 2;               // 一列至少要有 250 個點才放得下 5 個欄位；每個點最大 2 像素
   const bgCache = new Map();
   function dot(g, cx, cy, r) { g.beginPath(); g.arc(cx, cy, r, 0, 6.2832); g.fill(); }
   function background(L, s) {        // 沒亮的點與儲存格底色（同樣大小只畫一次）；s = 每個點佔幾個裝置像素
@@ -78,34 +64,27 @@
       const g = c.getContext("2d"); g.setTransform(s, 0, 0, s, 0, 0);
       for (const cell of L.cells) {
         g.fillStyle = LED.bg; g.fillRect(cell.x, 0, cell.w, 18);
-        if (s >= 1.35) {
-          g.fillStyle = LED.dim;
-          for (let y = 0; y < 16; y++) for (let x = 0; x < cell.w; x++) dot(g, cell.x + x + .5, 1 + y + .5, .24);
-        }
+        if (s >= 1.5) { g.fillStyle = LED.dim; for (let y = 0; y < 16; y++) for (let x = 0; x < cell.w; x++) dot(g, cell.x + x + .5, 1 + y + .5, .3); }
       }
       bgCache.set(key, c);
     }
     return bgCache.get(key);
   }
   function paint(cv, L, texts, off, p) {
-    const s = (p || 1) * dprNow(), glow = s >= 2.0;
+    const s = (p || 1) * dprNow(), glow = s >= 2.2;
     cv.width = Math.round(L.W * s); cv.height = Math.round(18 * s);
     const g = cv.getContext("2d"); if (!g) return;
     g.drawImage(background(L, s), 0, 0);
     g.setTransform(s, 0, 0, s, 0, 0);
     L.cells.forEach((cell, i) => {
       let c = cols(REDUCED ? fitChars(texts[i], cell.w) : texts[i]);
-      const n = c.length, scroll = !REDUCED && n > cell.w, loop = n + 20;
+      const n = c.length, scroll = !REDUCED && n > cell.w, loop = n + 24;
       const shift = scroll ? 0 : ({ l: 0, c: Math.floor((cell.w - n) / 2), r: cell.w - n }[cell.al]);
       const lit = (x) => scroll ? (((x + (off[i] || 0)) % loop) < n ? c[(x + (off[i] || 0)) % loop] : 0) : (x - shift >= 0 && x - shift < n ? c[x - shift] : 0);
       for (const pass of glow ? [0, 1, 2] : [1]) {
-        g.shadowColor = LED.glow; g.shadowBlur = pass === 0 ? s * 0.9 : 0;
+        g.shadowColor = LED.glow; g.shadowBlur = pass === 0 ? s * 1.1 : 0;
         g.fillStyle = pass === 2 ? LED.core : LED.mid;
-        const r = pass === 2 ? 0.16 : (glow ? 0.39 : 0.43);
-        for (let x = 0; x < cell.w; x++) {
-          const bits = lit(x); if (!bits) continue;
-          for (let y = 0; y < 16; y++) if ((bits >> y) & 1) dot(g, cell.x + x + .5, 1 + y + .5, r);
-        }
+        for (let x = 0; x < cell.w; x++) { const bits = lit(x); if (!bits) continue; for (let y = 0; y < 16; y++) if ((bits >> y) & 1) dot(g, cell.x + x + .5, 1 + y + .5, pass === 2 ? .17 : (glow ? .42 : .48)); }
       }
       g.shadowBlur = 0;
     });
