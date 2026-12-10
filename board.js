@@ -54,7 +54,7 @@
     return { W, cells, key: W + ":" + cells.map(c => c.w).join(",") };
   }
   const dprNow = () => Math.max(1, Math.min(4, window.devicePixelRatio || 1));
-  const MIN_DOTS = 250, P_MAX = 2;               // 一列至少要有 250 個點才放得下 5 個欄位；每個點最大 2 像素
+  const MIN_DOTS = 250, P_MAX = 1; // 固定 LED 燈珠大小，不依裝置寬度縮放
   const bgCache = new Map();
   function dot(g, cx, cy, r) { g.beginPath(); g.arc(cx, cy, r, 0, 6.2832); g.fill(); }
   function background(L, s) {        // 沒亮的點與儲存格底色（同樣大小只畫一次）；s = 每個點佔幾個裝置像素
@@ -190,8 +190,12 @@
     }
     function draw() {
       build();
-      const inW = Math.max(240, Math.floor(inner.clientWidth || 360)), p = Math.max(1, Math.min(P_MAX, inW / MIN_DOTS));
-      const W = Math.floor(inW / p), L = layoutFor(W);
+      const inW = Math.max(240, Math.floor(inner.clientWidth || 360));
+
+// 固定每顆 LED 燈珠的 CSS 尺寸，避免手機與桌面產生不同縮放
+      const p = 1;
+      const W = inW;
+      const L = layoutFor(W);
       ch.style.width = W * p + "px"; rws.style.width = W * p + "px";
       const heads = [["車次", "TRAIN NO."], ["開往", "DESTINATION"], ["車種", "TYPE"], ["開車時間", "DEPT.TIME"], ["備註", "REMARK"]];
       ch.innerHTML = L.cells.map((c, i) => `<span style="left:${(c.x + c.w / 2) * p}px">${heads[i][0]}<br>${heads[i][1]}</span>`).join("");
