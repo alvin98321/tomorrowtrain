@@ -94,7 +94,7 @@ ul.rows.stops li{grid-template-columns:7rem 1fr}
 .bz.tr .rw{margin:0;cursor:pointer;border-radius:2px;line-height:0}
 .bz.tr .rw.on{outline:2px solid #ffd54a;outline-offset:1px}
 .bz.tr .rw:focus-visible{outline:2px solid #fff;outline-offset:1px}
-.bz.tr canvas.led{display:block}
+.bz.tr canvas.led{display:block;image-rendering:auto;max-width:100%;height:auto}
 .bz.tr .ft{background:#5a0a20;color:#ff7d8c;font-weight:700;text-shadow:0 0 5px rgba(255,60,90,.6)}
 .bz.tr .tm7{color:#ff5a6e}
 .bz.tr .pv{background:#0a2c78;border-top:1px solid #3a63c4;border-bottom:1px solid #3a63c4;padding:9px 12px 7px;margin:0 0 5px;line-height:1.3}
