@@ -1,7 +1,7 @@
 // ===== 站台設定：只需要改這一區 =====
 window.SITE = {
   BOT_NAME: "明日號",
-  INVITE_URL: "",   // Discord 邀請連結；留空時首頁的按鈕會停用
+  INVITE_URL: "https://discord.com/oauth2/authorize?client_id=1559143569757835384",   // Discord 邀請連結；留空時首頁的按鈕會停用
   CONTACT: "",      // 聯絡信箱或 Discord 帳號；留空時頁尾不顯示，條款頁會改寫成請透過 Discord 聯繫
   FREE_SEATS: false, // 高鐵「自由座」欄位：目前先留空間；API 額度足夠、資料檔有 f 欄位後改成 true
   ICON: "favicon.png",  // 網站圖示（放在儲存庫根目錄）；標題列會顯示它，留空則改用 🚆
