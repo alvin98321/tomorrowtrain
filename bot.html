@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>機器人介紹｜明日號</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<link rel="stylesheet" href="site.css?v=20261212">
+<script src="site.js?v=20261212"></script>
+</head>
+<body>
+<main>
+<section class="card">
+  <h1><span data-site="botname"></span> Discord 機器人</h1>
+  <p>在 Discord 查詢臺鐵與高鐵的列車資訊，並可推播特殊車次通知。</p>
+  <ul class="cmds">
+    <li><b>/列車動態</b>：查詢臺鐵或高鐵指定車次的停靠站時刻（臺鐵另有目前位置推估）</li>
+    <li><b>/車站即時動態</b>：查詢臺鐵車站的即時動態，或臺鐵、高鐵指定日期與時間的班次；車站可以輸入站名或代碼</li>
+    <li><b>/特殊車次查詢</b>：列出指定日期的特殊車次（整日清單）</li>
+    <li><b>/特殊車次推播</b>、<b>/特殊車次推播狀態</b>：設定與查看每日推播</li>
+  </ul>
+  <a id="invite" class="btn" target="_blank" rel="noopener">邀請機器人加入伺服器</a>
+</section>
+<section class="card">
+  <h2>在網站上可以做什麼</h2>
+  <ul class="feat">
+    <li><a href="index.html">首頁</a>：車站的看板，查看接下來的臺鐵、高鐵班次</li>
+    <li><a href="train.html">找車次</a>：輸入車次，查看停靠站與通過站</li>
+    <li><a href="special.html">特殊車次</a>：近期的特殊車次，可依日期或車種瀏覽</li>
+  </ul>
+  <p class="note">使用本機器人即表示同意<a href="terms.html">服務條款</a>，資料的蒐集與使用請見<a href="privacy.html">隱私權政策</a>。</p>
+</section>
+</main>
+<script>
+(() => {
+  const inv = document.getElementById("invite");
+  if (SITE.INVITE_URL) inv.href = SITE.INVITE_URL; else { inv.classList.add("off"); inv.textContent = "邀請連結設定中"; }
+})();
+</script>
+</body>
+</html>

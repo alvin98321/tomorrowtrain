@@ -131,3 +131,12 @@ ul.rows.stops li{grid-template-columns:7rem 1fr}
 .bz.th .nl .st.cu i{background:#101218;border:2px solid #fff;box-sizing:border-box}
 .bz.th .nl .ps{position:absolute;top:11px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;border:1px solid #5a5f6d;box-sizing:border-box;background:#101218}
 @media (min-width:860px){.bz.th .nl .st{width:44px}.bz.th .nl .st b{font-size:13px}.bz.th .nl .st u{font-size:11px}}
+
+/* ===== 機器人介紹的分頁籤、標題列圖示 ===== */
+.brand{display:inline-flex;align-items:center;gap:.4rem}
+.brand img{border-radius:6px;display:block}
+.subtabs{display:flex;gap:.4rem;margin:0 0 1rem;flex-wrap:wrap}
+.subtabs a{padding:.4rem 1rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);text-decoration:none;font-size:.95rem}
+.subtabs a[aria-current=page]{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}
+.feat{margin:.2rem 0 1rem;padding-left:1.2rem}
+.feat li{margin:.3rem 0}

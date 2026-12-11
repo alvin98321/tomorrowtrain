@@ -4,6 +4,7 @@ window.SITE = {
   INVITE_URL: "",   // Discord 邀請連結；留空時首頁的按鈕會停用
   CONTACT: "",      // 聯絡信箱或 Discord 帳號；留空時頁尾不顯示，條款頁會改寫成請透過 Discord 聯繫
   FREE_SEATS: false, // 高鐵「自由座」欄位：目前先留空間；API 額度足夠、資料檔有 f 欄位後改成 true
+  ICON: "favicon.png",  // 網站圖示（放在儲存庫根目錄）；標題列會顯示它，留空則改用 🚆
   UPDATED: "2026-12-07",   // 服務條款與隱私權政策的「最後更新」日期
 };
 // ====================================
@@ -113,10 +114,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const fill = { contact: SITE.CONTACT || "機器人管理者（請透過 Discord 與管理者聯繫）", botname: SITE.BOT_NAME, updated: SITE.UPDATED };
   document.querySelectorAll("[data-site]").forEach(el => { el.textContent = fill[el.dataset.site] ?? ""; });
   const cur = location.pathname.split("/").pop() || "index.html";
-  const links = [["index.html", "首頁"], ["train.html", "找車次"], ["special.html", "特殊車次"], ["terms.html", "服務條款"], ["privacy.html", "隱私權政策"]];
+  // 服務條款與隱私權政策屬於「機器人介紹」：頂端導覽只列一個入口，進去後再用分頁籤切換
+  const BOT_TABS = [["bot.html", "機器人介紹"], ["terms.html", "服務條款"], ["privacy.html", "隱私權政策"]];
+  const inBot = BOT_TABS.some(([h]) => h === cur);
+  const links = [["index.html", "首頁"], ["train.html", "找車次"], ["special.html", "特殊車次"], ["bot.html", "機器人介紹"]];
+  const logo = SITE.ICON ? `<img src="${SITE.esc(SITE.ICON)}" alt="" width="24" height="24" onerror="this.replaceWith(document.createTextNode('🚆'))">` : "🚆";
   document.body.insertAdjacentHTML("afterbegin",
-    `<header class="top"><a class="brand" href="index.html">🚆 ${SITE.esc(SITE.BOT_NAME)}</a><nav>` +
-    links.map(([h, t]) => `<a href="${h}"${h === cur ? ' aria-current="page"' : ""}>${t}</a>`).join("") + `</nav></header>`);
+    `<header class="top"><a class="brand" href="index.html">${logo} ${SITE.esc(SITE.BOT_NAME)}</a><nav>` +
+    links.map(([h, t]) => `<a href="${h}"${(h === cur || (inBot && h === "bot.html")) ? ' aria-current="page"' : ""}>${t}</a>`).join("") + `</nav></header>`);
+  const main = document.querySelector("main");
+  if (inBot && main) main.insertAdjacentHTML("afterbegin",
+    `<nav class="subtabs" aria-label="機器人介紹">` +
+    BOT_TABS.map(([h, t]) => `<a href="${h}"${h === cur ? ' aria-current="page"' : ""}>${t}</a>`).join("") + `</nav>`);
   document.body.insertAdjacentHTML("beforeend",
     `<footer><p>資料來源：交通部 TDX 運輸資料流通服務平臺。時刻僅供參考，請以臺鐵、高鐵的公告為準。` +
     `本站為個人專案，並非臺鐵、高鐵或 Discord 的官方網站。` +
