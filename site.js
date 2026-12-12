@@ -117,7 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // 服務條款與隱私權政策屬於「機器人介紹」：頂端導覽只列一個入口，進去後再用分頁籤切換
   const BOT_TABS = [["bot.html", "Discord機器人"], ["terms.html", "服務條款"], ["privacy.html", "隱私權政策"]];
   const inBot = BOT_TABS.some(([h]) => h === cur);
-  const links = [["index.html", "首頁"], ["train.html", "找車次"], ["special.html", "特殊車次"], ["bot.html", "機器人介紹"]];
+  const links = [["index.html", "首頁"], ["train.html", "找車次"], ["special.html", "特殊車次"], ["bot.html", "Discord機器人"]];
   const logo = SITE.ICON ? `<img src="${SITE.esc(SITE.ICON)}" alt="" width="24" height="24" onerror="this.replaceWith(document.createTextNode('🚆'))">` : "🚆";
   document.body.insertAdjacentHTML("afterbegin",
     `<header class="top"><a class="brand" href="index.html">${logo} ${SITE.esc(SITE.BOT_NAME)}</a><nav>` +
