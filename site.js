@@ -13,7 +13,7 @@ window.SITE = {
     //   ""      不顯示
     entry: "beta",
     // 只對 "beta" 有效："page" 每載入一頁就彈出；"visit" 同一個分頁只在第一次進站時彈出
-    entryScope: "page",
+    entryScope: "visit",
   },
 };
 // ====================================
