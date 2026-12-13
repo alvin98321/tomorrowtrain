@@ -54,7 +54,7 @@
     return { W, cells, key: W + ":" + cells.map(c => c.w).join(",") };
   }
   const dprNow = () => Math.max(1, Math.min(4, window.devicePixelRatio || 1));
-  const MIN_DOTS = 250, P_MAX = 1; // 固定 LED 燈珠大小，不依裝置寬度縮放
+  const MIN_DOTS = 250, P_MAX = 1.4;   // 一列至少 250 個點；LED 燈珠依看板寬度放大，最大 1.4 倍（格子與字一起變大）
   const bgCache = new Map();
   function dot(g, cx, cy, r) { g.beginPath(); g.arc(cx, cy, r, 0, 6.2832); g.fill(); }
   function background(L, s) {        // 沒亮的點與儲存格底色（同樣大小只畫一次）；s = 每個點佔幾個裝置像素
@@ -191,11 +191,8 @@
     function draw() {
       build();
       const inW = Math.max(240, Math.floor(inner.clientWidth || 360));
-
-// 固定每顆 LED 燈珠的 CSS 尺寸，避免手機與桌面產生不同縮放
-      const p = 1;
-      const W = inW;
-      const L = layoutFor(W);
+      const p = Math.max(1, Math.min(P_MAX, inW / MIN_DOTS));   // 每個 LED 點佔幾個 CSS 像素
+      const W = Math.floor(inW / p), L = layoutFor(W);
       ch.style.width = W * p + "px"; rws.style.width = W * p + "px";
       const heads = [["車次", "TRAIN NO."], ["開往", "DESTINATION"], ["車種", "TYPE"], ["開車時間", "DEPT.TIME"], ["備註", "REMARK"]];
       ch.innerHTML = L.cells.map((c, i) => `<span style="left:${(c.x + c.w / 2) * p}px">${heads[i][0]}<br>${heads[i][1]}</span>`).join("");
@@ -233,6 +230,10 @@
     const rws = el.querySelector(".rws");
     sprite(); tick();
     el.querySelector(".fh").textContent = S.FREE_SEATS ? "自由座" : "";   // 自由座欄位先留空間，API 額度足夠後再開
+    const isNorth = (t, d) => {        // 北上＝終點站在起點站的北邊（南港在最北）
+      const a = order.indexOf(d.st[t.s[0][0]]), b = order.indexOf(d.st[t.s[t.s.length - 1][0]]);
+      return a >= 0 && b >= 0 ? b < a : t.d === 1;
+    };
     function build() {
       const d = st.d, now = S.now(); st.rows = []; st.msg = "";
       if (!d) st.msg = "高鐵時刻資料即將開放。";
@@ -246,7 +247,7 @@
             const i = t.s.findIndex(s => s[0] === want);
             if (i < 0 || i === t.s.length - 1) continue;
             const dep = t.s[i][2] ?? t.s[i][1]; if (dep < now.min) continue;
-            st.rows.push({ k: t.n, no: key(t.n), dest: t.e, time: S.hm(dep), dep, t, fs: S.FREE_SEATS ? (t.f || "") : "" });
+            st.rows.push({ k: t.n, no: key(t.n), dest: t.e, time: S.hm(dep), dep, t, north: isNorth(t, d), fs: S.FREE_SEATS ? (t.f || "") : "" });
           }
           st.rows.sort((a, b) => a.dep - b.dep); st.rows = st.rows.slice(0, PAGE * 5);
           if (!st.rows.length) st.msg = "今日已無後續班次。";
@@ -262,17 +263,19 @@
         if (now < stops[i].arr) { pos = i === 0 ? stops[0].slot : stops[i - 1].slot + (now - stops[i - 1].dep) / (stops[i].arr - stops[i - 1].dep) * (stops[i].slot - stops[i - 1].slot); break; }
         if (now <= stops[i].dep) { pos = stops[i].slot; break; }
       }
-      const lo = stops[0].slot, hi = stops[stops.length - 1].slot, a = Math.min(lo, hi), b = Math.max(lo, hi);
+      const last = order.length - 1, lo = stops[0].slot, hi = stops[stops.length - 1].slot, north = hi < lo;
+      const X = slot => north ? last - slot : slot;          // 北上列車把數線左右翻轉，起點站一律在左邊
+      const dlo = X(lo), dhi = X(hi);
       const pr = Math.max(0, Math.min(100, Math.abs(pos - lo) / Math.max(1, Math.abs(hi - lo)) * 100)).toFixed(1);
       const bySlot = new Map(stops.map(s => [s.slot, s]));
       let items = "";
-      for (let i = 0; i < order.length; i++) {
-        const x = (i / (order.length - 1) * 100).toFixed(2) + "%", s = bySlot.get(i);
+      for (let i = 0; i <= last; i++) {
+        const x = (i / last * 100).toFixed(2) + "%", s = bySlot.get(north ? last - i : i);
         if (s) items += `<div class="st${now > s.dep ? " pa" : now >= s.arr ? " cu" : ""}" style="left:${x}"><i></i><b>${S.esc(s.name)}</b><u>${S.hm(s.dep)}</u></div>`;
-        else if (i > a && i < b) items += `<div class="ps" style="left:${x}"></div>`;
+        else if (i > dlo && i < dhi) items += `<div class="ps" style="left:${x}"></div>`;
       }
-      const dirDeg = hi >= lo ? 90 : 270, L = (a / (order.length - 1) * 100).toFixed(2), Wd = ((b - a) / (order.length - 1) * 100).toFixed(2);
-      return $e(`<div class="tp"><div class="nl"><div class="w"><div class="bar" style="left:${L}%;width:${Wd}%;background:linear-gradient(${dirDeg}deg,#4c505c ${pr}%,#6f7cff ${pr}%)"></div>${items}</div></div><div class="lk"><button data-a="close">▲ 收合</button><a href="${trainLink("thsr", r.no)}">查看完整停靠站 →</a></div></div>`);
+      const L = (dlo / last * 100).toFixed(2), Wd = ((dhi - dlo) / last * 100).toFixed(2);
+      return $e(`<div class="tp"><div class="nl"><div class="w"><div class="bar" style="left:${L}%;width:${Wd}%;background:linear-gradient(90deg,#4c505c ${pr}%,#6f7cff ${pr}%)"></div>${items}</div></div><div class="lk"><button data-a="close">▲ 收合</button><a href="${trainLink("thsr", r.no)}">查看完整停靠站 →</a></div></div>`);
     }
     function draw() {
       build();
@@ -280,7 +283,7 @@
       const pages = Math.max(1, Math.ceil(st.rows.length / PAGE)); st.page = Math.min(st.page, pages - 1);
       rws.innerHTML = st.msg ? `<p class="msg">${S.esc(st.msg)}</p>` : "";
       for (const r of st.rows.slice(st.page * PAGE, st.page * PAGE + PAGE)) {
-        rws.appendChild($e(`<div class="r${st.open === r.k ? " on" : ""}" data-k="${S.esc(r.k)}" role="button" tabindex="0" aria-expanded="${st.open === r.k}"><span>${S.esc(r.no)}</span><span class="d">${S.esc(r.dest)}</span><span>${r.time}</span><span class="fs">${S.esc(r.fs)}</span></div>`));
+        rws.appendChild($e(`<div class="r${st.open === r.k ? " on" : ""}" data-k="${S.esc(r.k)}" role="button" tabindex="0" aria-expanded="${st.open === r.k}"><span>${S.esc(r.no)}</span><span class="d${r.north ? " n" : ""}">${S.esc(r.dest)}</span><span>${r.time}</span><span class="fs">${S.esc(r.fs)}</span></div>`));
         if (st.open === r.k) rws.appendChild(preview(r));
       }
       el.querySelector(".pgr i").textContent = pgText(st);
@@ -294,11 +297,22 @@
     return { set(o) { st.d = o.d; st.name = o.name; st.page = 0; st.open = null; draw(); }, refresh: draw, state: st };
   }
 
-  function syncHeights() {         // 並排時，兩個看板維持一樣高（不並排時取消）
+  const DEFAULT_RG = 6;               // 臺鐵列距（px），要和 site.css 的 --rg 預設值一致
+  let baseRg = null;                  // 平常（沒有展開預覽）時，讓臺鐵列剛好填滿看板高度的列距
+  function syncHeights() {            // 並排時兩個看板等高；展開預覽時，臺鐵的列不動，多出來的高度留在最下方的藍色區域
     const ins = [...document.querySelectorAll(".deck .bz .in")];
+    const wrap = document.querySelector(".deck .bz.tr .rws");
     ins.forEach(e => { e.style.minHeight = ""; });
-    if (ins.length < 2 || !window.matchMedia || !matchMedia("(min-width: 860px)").matches) return;
-    const h = Math.max(...ins.map(e => e.offsetHeight)); if (h) ins.forEach(e => { e.style.minHeight = h + "px"; });
+    const wide = ins.length >= 2 && window.matchMedia && matchMedia("(min-width: 860px)").matches;
+    if (!wide) { if (wrap) wrap.style.removeProperty("--rg"); return; }
+    const anyOpen = !!document.querySelector(".deck .bz .pv, .deck .bz .tp");
+    if (wrap && !anyOpen && wrap.querySelectorAll(".rw").length === PAGE) {
+      wrap.style.removeProperty("--rg");                                   // 先用預設列距量出臺鐵的自然高度
+      const trH = wrap.closest(".in").offsetHeight, h = Math.max(...ins.map(e => e.offsetHeight));
+      baseRg = h > trH ? DEFAULT_RG + (h - trH) / (PAGE - 1) : null;
+    }
+    if (wrap) { if (baseRg) wrap.style.setProperty("--rg", baseRg + "px"); else wrap.style.removeProperty("--rg"); }
+    const h2 = Math.max(...ins.map(e => e.offsetHeight)); if (h2) ins.forEach(e => { e.style.minHeight = h2 + "px"; });
   }
   window.addEventListener("resize", () => requestAnimationFrame(syncHeights));
   function start() {
