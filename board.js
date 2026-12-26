@@ -154,7 +154,7 @@
     return [shortType(base), rest];
   }
   function tra(el) {
-    const st = { d: null, id: null, rows: [], page: 0, open: null, nameOf: {} };
+    const st = { d: null, id: null, rows: [], page: 0, open: null, nameOf: {}, delays: {} };
     el.classList.add("bz", "a", "tr");
     el.innerHTML = `<div class="in"><div class="hd"><b>開車資訊</b><span>DEPARTURE INFORMATION</span></div><div class="ch"></div><div class="rws"></div><div class="ft"><span class="pgr"><button data-a="prev">上一頁</button><i></i><button data-a="next">下一頁</button></span><span class="tm7"></span></div></div>`;
     const inner = el.querySelector(".in"), rws = el.querySelector(".rws"), ch = el.querySelector(".ch");
@@ -169,8 +169,23 @@
           if (i < 0 || i === t.s.length - 1) continue;
           const dep = t.s[i][2] ?? t.s[i][1]; if (dep < now.min) continue;
           const [type, remark] = splitLabel(t.t);
-          st.rows.push({ k: t.n, no: String(t.n), dest: t.e, type, remark, time: S.hm(dep), dep, t });
-        }
+          // 取得 TDX 延誤分鐘數
+          const delay = st.delays && st.delays[String(t.n).trim()];
+          const delayRemark = Number.isFinite(Number(delay)) && Number(delay) > 0
+            ? `晚${Number(delay)}分`
+            : "";
+          // 保留原備註，並加入延誤資訊
+          const finalRemark = [remark, delayRemark].filter(Boolean).join(" ");
+          st.rows.push({
+            k: t.n,
+            no: String(t.n),
+            dest: t.e,
+            type,
+            remark: finalRemark,
+            time: S.hm(dep),
+            dep,
+            t
+          });
         st.rows.sort((a, b) => a.dep - b.dep); st.rows = st.rows.slice(0, PAGE * 5);
         if (!st.rows.length) st.msg = "今日已無後續班次。";
       }
