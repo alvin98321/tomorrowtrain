@@ -233,8 +233,25 @@
     rws.addEventListener("keydown", e => { const row = e.target.closest(".rw"); if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(row); } });
     pager(el, st, draw);
     if (window.ResizeObserver) new ResizeObserver(() => { if (st.w !== inner.clientWidth) { st.w = inner.clientWidth; draw(); } }).observe(inner);
-    return { set(o) { st.d = o.d; st.id = o.id; st.nameOf = o.nameOf || {}; st.page = 0; st.open = null; ready.then(draw); }, refresh() { ready.then(draw); }, state: st };
-  }
+    return {
+      set(o) {
+        st.d = o.d;
+        st.id = o.id;
+        st.nameOf = o.nameOf || {};
+        st.delays = o.delays || {};
+        st.page = 0;
+        st.open = null;
+        ready.then(draw);
+      },
+      setDelays(delays) {
+        st.delays = delays || {};
+        ready.then(draw);
+      },
+      refresh() {
+        ready.then(draw);
+      },
+      state: st
+    };
 
   // ---------- 高鐵看板 ----------
   function thsr(el, stationList) {
