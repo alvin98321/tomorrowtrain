@@ -28,6 +28,28 @@
 <script>
 (async () => {
   const S = SITE, $ = id => document.getElementById(id);
+  const DELAY_API = "https://tdx-relay.tomorrowtrain.workers.dev/delay";
+
+  // 只接受正常、非模擬且未過期的 TDX 延誤資料。
+  async function loadDelayData() {
+    try {
+      const res = await fetch(DELAY_API, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      const now = Date.now();
+      const sourceAge = data.source_time == null ? Infinity : now - Number(data.source_time);
+      const fetchAge = data.fetched_at == null ? Infinity : now - Number(data.fetched_at);
+      if (data.status !== "ok" || data.mock || sourceAge < 0 || sourceAge > 5 * 60 * 1000 ||
+          fetchAge < 0 || fetchAge > 5 * 60 * 1000) {
+        console.warn("TDX 延誤資料目前不可用或已過期。", data);
+        return null;
+      }
+      return data.delays && typeof data.delays === "object" ? data.delays : null;
+    } catch (error) {
+      console.error("TDX 延誤資料讀取失敗：", error);
+      return null;
+    }
+  }
 
   let st;
   try { st = await S.load("stations.json"); } catch { $("tb").textContent = "車站清單載入失敗，請稍後再試。"; return; }
@@ -64,11 +86,16 @@
   }
 
   Board.start();
+  let delayData = await loadDelayData();
   const traB = Board.tra($("tb")), thsrB = Board.thsr($("hb"), st.thsr);
-  const setTra = () => traB.set({ d: data.tra, id: sel.tra, nameOf: tName });
+  const setTra = () => traB.set({ d: data.tra, id: sel.tra, nameOf: tName, delays: delayData });
   const setThsr = () => thsrB.set({ d: data.thsr, name: hName[sel.thsr] });
   setTra(); setThsr(); $("sp").innerHTML = special();
-  setInterval(() => { traB.refresh(); thsrB.refresh(); $("sp").innerHTML = special(); }, 30000);   // 每 30 秒更新「接下來的班次」
+  setInterval(async () => {
+    delayData = await loadDelayData();
+    traB.setDelays(delayData);
+    traB.refresh(); thsrB.refresh(); $("sp").innerHTML = special();
+  }, 30000);   // 每 30 秒更新延誤資料及「接下來的班次」
 })();
 </script>
 </body>
