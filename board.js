@@ -186,6 +186,7 @@
             dep,
             t
           });
+        }
         st.rows.sort((a, b) => a.dep - b.dep); st.rows = st.rows.slice(0, PAGE * 5);
         if (!st.rows.length) st.msg = "今日已無後續班次。";
       }
@@ -252,6 +253,7 @@
       },
       state: st
     };
+  }
 
   // ---------- 高鐵看板 ----------
   function thsr(el, stationList) {
